@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Справочник прав гражданина</title>
+
+<link rel="icon" type="image/svg+xml"
+href="data:image/svg+xml,
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'>
+<defs>
+<linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>
+<stop offset='0%' stop-color='%232563eb'/>
+<stop offset='100%' stop-color='%231f3c88'/>
+</linearGradient>
+</defs>
+
+<!-- фон -->
+<rect width='120' height='120' rx='26' fill='url(%23g)'/>
+
+<!-- книга / документ -->
+<rect x='32' y='28' width='56' height='64' rx='10' fill='white' opacity='0.95'/>
+
+<!-- линии текста -->
+<rect x='40' y='40' width='40' height='6' rx='3' fill='%231f3c88'/>
+<rect x='40' y='54' width='30' height='6' rx='3' fill='%231f3c88' opacity='0.8'/>
+<rect x='40' y='68' width='35' height='6' rx='3' fill='%231f3c88' opacity='0.6'/>
+
+<!-- AI точка -->
+<circle cx='86' cy='36' r='6' fill='%23facc15'/>
+</svg>">
+
+<style>
+body{
+margin:0;
+font-family:Inter,Segoe UI,Arial;
+background:linear-gradient(135deg,#0b1220,#111827);
+color:white;
+}
+
+.header{
+background:#1f3c88;
+padding:18px;
+text-align:center;
+font-weight:700;
+}
+
+.layout{display:flex;height:100vh;}
+
+.main{flex:1;padding:20px;overflow:auto;}
+
+.sidebar{
+width:260px;
+background:#0f172a;
+padding:15px;
+border-left:1px solid #1f2937;
+}
+
+.card{
+background:#1f2937;
+padding:14px;
+border-radius:12px;
+margin-bottom:10px;
+cursor:pointer;
+transition:.2s;
+}
+
+.card:hover{
+background:#334155;
+transform:translateX(4px);
+}
+
+button{
+padding:12px;
+border:none;
+border-radius:10px;
+background:#2563eb;
+color:white;
+cursor:pointer;
+margin-top:10px;
+width:100%;
+font-weight:600;
+}
+
+button:hover{background:#1d4ed8;}
+
+.qbox{
+background:#111827;
+padding:18px;
+border-radius:14px;
+}
+
+.topbar{
+height:10px;
+background:#1f2937;
+border-radius:10px;
+overflow:hidden;
+margin-bottom:15px;
+}
+
+.fill{
+height:100%;
+width:0%;
+background:linear-gradient(to right,#22c55e,#facc15,#ef4444);
+transition:.4s;
+}
+
+.topnav{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:10px;
+}
+
+.small{font-size:12px;color:#9ca3af;}
+
+.typing{
+border-right:2px solid #fff;
+display:inline-block;
+white-space:pre-wrap;
+}
+
+.final{
+margin-top:12px;
+padding:12px;
+border-radius:10px;
+background:#3b0a0a;
+color:#ffb4b4;
+font-weight:700;
+border-left:5px solid #7f1d1d;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">Справочник прав гражданина</div>
+
+<div class="layout">
+
+<div class="main" id="app"></div>
+
+<div class="sidebar">
+<div><b>Уровень риска</b></div>
+
+<div class="topbar">
+<div class="fill" id="bar"></div>
+</div>
+
+<div id="percent">0%</div>
+
+<div class="small">Оценка вероятности нарушения</div>
+</div>
+
+</div>
+
+<script>
+
+/* =========================
+   БАЗА (С ЗАКОНАМИ + СТАТЬЯМИ)
+========================= */
+
+const DB={
+school:{
+name:"Школа и образование",
+law:"ФЗ-273 «Об образовании в РФ»",
+article:"Статьи 34, 43 — права обучающихся",
+cases:[
+{name:"Давление и нарушения",text:"Давление, конфликты и вмешательство в учебный процесс.",risk:30},
+{name:"Финансовые требования",text:"Незаконные сборы средств в школе.",risk:25},
+{name:"Буллинг и бездействие",text:"Игнорирование травли и конфликтов.",risk:60}
+]
+},
+
+work:{
+name:"Работа",
+law:"Трудовой кодекс РФ",
+article:"Статьи 21, 22, 136, 67",
+cases:[
+{name:"Задержка зарплаты",text:"Невыплата или задержка зарплаты.",risk:45},
+{name:"Нет договора",text:"Отсутствие трудового договора.",risk:55}
+]
+},
+
+housing:{
+name:"ЖКХ",
+law:"Жилищный кодекс РФ",
+article:"Статьи 153–155",
+cases:[
+{name:"Ошибочные начисления",text:"Некорректные счета за услуги.",risk:35},
+{name:"Отсутствие услуг",text:"Нет предоставления коммунальных услуг.",risk:65}
+]
+},
+
+shop:{
+name:"Магазин",
+law:"Закон о защите прав потребителей",
+article:"Статьи 18, 22, 25",
+cases:[
+{name:"Брак товара",text:"Товар ненадлежащего качества.",risk:40},
+{name:"Отказ возврата",text:"Нарушение права возврата.",risk:55}
+]
+},
+
+police:{
+name:"Полиция",
+law:"Конституция РФ + ФЗ «О полиции»",
+article:"Статьи 5, 6, 13",
+cases:[
+{name:"Нарушение прав",text:"Возможное превышение полномочий.",risk:75}
+]
+}
+};
+
+/* =========================
+   STATE
+========================= */
+
+let state={
+cat:null,
+case:null,
+step:0,
+risk:0,
+yesCount:0
+};
+
+/* =========================
+   ПЕЧАТЬ (МЕДЛЕННЕЕ)
+========================= */
+
+function typeText(text, el, i=0){
+if(i < text.length){
+el.innerHTML += text[i];
+setTimeout(()=>typeText(text, el, i+1), 25); // 👈 МЕДЛЕННЕЕ
+}
+}
+
+/* =========================
+   MENU
+========================= */
+
+function menu(){
+
+state.cat=null;
+
+let html="<h3>Категории</h3>";
+
+for(let c in DB){
+html+=`<div class="card" onclick="openCat('${c}')">${DB[c].name}</div>`;
+}
+
+document.getElementById("app").innerHTML=html;
+}
+
+/* =========================
+   CATEGORY
+========================= */
+
+function openCat(c){
+state.cat=c;
+
+let html=`
+<div class="topnav">
+<div><b>Выберите ситуацию</b></div>
+<button onclick="menu()" style="width:auto;padding:8px 12px;">← Назад</button>
+</div>
+`;
+
+DB[c].cases.forEach((x,i)=>{
+html+=`<div class="card" onclick="openCase(${i})">${x.name}</div>`;
+});
+
+document.getElementById("app").innerHTML=html;
+}
+
+/* =========================
+   CASE
+========================= */
+
+function openCase(i){
+state.case=DB[state.cat].cases[i];
+state.step=0;
+state.risk=0;
+state.yesCount=0;
+showQ();
+}
+
+/* =========================
+   QUESTIONS
+========================= */
+
+function showQ(){
+
+const qByCat={
+school:[
+"Есть ли давление со стороны школы?",
+"Связано ли с оценками?",
+"Игнорируются ли конфликты?",
+"Есть ли внеучебное давление?",
+"Есть ли спор с администрацией?"
+],
+work:[
+"Есть ли задержка зарплаты?",
+"Есть ли трудовой договор?",
+"Есть ли переработки без оплаты?",
+"Меняли ли условия работы?",
+"Есть ли конфликт с работодателем?"
+],
+housing:[
+"Есть ли ошибки в начислениях?",
+"Есть ли отсутствие услуг?",
+"Игнорирует ли УК обращения?",
+"Есть ли спор по тарифам?",
+"Есть ли договорные проблемы?"
+],
+shop:[
+"Есть ли брак товара?",
+"Отказали ли в возврате?",
+"Есть ли чек?",
+"Прошло ли меньше 14 дней?",
+"Есть ли спор с продавцом?"
+],
+police:[
+"Были ли действия без объяснения?",
+"Было ли давление?",
+"Были ли нарушения процедуры?",
+"Есть ли свидетели?",
+"Было ли превышение полномочий?"
+]
+};
+
+let q=qByCat[state.cat];
+
+if(state.step>=q.length){
+result();
+return;
+}
+
+document.getElementById("app").innerHTML=`
+
+<div class="qbox">
+
+<b>${state.case.name}</b><br><br>
+
+<div class="small">Вопрос ${state.step+1} из ${q.length}</div><br>
+
+${q[state.step]}<br><br>
+
+<button onclick="ans(true)">Да</button>
+<button onclick="ans(false)">Нет</button>
+
+</div>
+
+`;
+}
+
+/* =========================
+   ANSWER
+========================= */
+
+function ans(a){
+
+if(a){
+state.risk+=20;
+state.yesCount++;
+if(state.risk>100)state.risk=100;
+}
+
+document.getElementById("bar").style.width=state.risk+"%";
+document.getElementById("percent").innerText=state.risk+"%";
+
+state.step++;
+showQ();
+}
+
+/* =========================
+   RESULT (ВСЁ ПЕЧАТАЕТСЯ)
+========================= */
+
+function result(){
+
+let c=state.case;
+let d=DB[state.cat];
+
+let level="";
+let text="";
+
+if(state.yesCount===0){
+level="СИТУАЦИЯ В НОРМЕ";
+text="Нарушений не выявлено. Ситуация соответствует правовым нормам.";
+}
+else if(state.yesCount<=2){
+level="СОМНИТЕЛЬНАЯ СИТУАЦИЯ";
+text="Есть признаки, требующие уточнения.";
+}
+else{
+level="ВЫСОКАЯ ВЕРОЯТНОСТЬ НАРУШЕНИЯ";
+text="Выявлены признаки возможного нарушения прав.";
+}
+
+document.getElementById("app").innerHTML=`
+
+<h3>Итог анализа</h3>
+
+<b class="typing" id="typed"></b>
+
+<div id="fullText"></div>
+
+<button onclick="openCat(state.cat)">← Назад</button>
+
+`;
+
+let full=
+`УРОВЕНЬ: ${level}
+
+КЕЙС:
+${c.name}
+
+АНАЛИЗ:
+${c.text}
+
+ЗАКОН:
+${d.law}
+
+СТАТЬИ:
+${d.article}
+
+ВЫВОД:
+${text}`;
+
+let el=document.getElementById("typed");
+typeText(full,el);
+
+}
+
+menu();
+
+</script>
+
+</body>
+</html>
